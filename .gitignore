@@ -1,0 +1,5 @@
+# Never commit student data
+*.xlsx
+*.xls
+*.csv
+.vercel
