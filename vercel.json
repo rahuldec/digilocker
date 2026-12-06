@@ -1,6 +1,6 @@
 {
-  "builds": [
-    { "src": "index.html", "use": "@vercel/static" },
-    { "src": "converter.js", "use": "@vercel/static" }
-  ]
+  "framework": null,
+  "installCommand": "echo 'static site, nothing to install'",
+  "buildCommand": "echo 'static site, nothing to build'",
+  "outputDirectory": "public"
 }

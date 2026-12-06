@@ -4,10 +4,10 @@ Converts the ERP's **Digi Locker Report** Excel export into the CSV format the D
 
 ## Web version (Vercel)
 
-`index.html` + `converter.js` form a static site. Pick the Excel file, download the CSV.
+`public/index.html` + `public/converter.js` form a static site. Pick the Excel file, download the CSV.
 The conversion runs entirely in the browser, so **no student data is uploaded anywhere**.
 
-Deploy: import this repo in Vercel. No build command or settings are needed (framework preset: *Other*).
+Deploy: import this repo in Vercel. `vercel.json` sets everything (no framework, serves `public/`).
 
 ## Offline version (Python)
 
