@@ -4,10 +4,10 @@ Convert an ERP "Digi Locker Report" Excel export into a DigiLocker upload CSV.
 What it does
   - Joins each theory subject (code ending in T) with its practical (same code
     ending in P) into ONE subject: code "XXXT/XXXP", theory name, marks combined.
-  - Joined subject: GRADE from the joined percentage (ERP scale: O>=90, A+>=85,
-    A>=80, B+>=70, B>=60, C>=50, P>=40, else F); GRADE_POINTS, CREDIT and
-    CREDIT_POINTS are theory + practical added up (keeps the ERP totals).
-    STATUS gets the joined percentage (e.g. 74, 77.5).
+  - Joined subject: CREDIT and CREDIT_POINTS are theory + practical added up
+    (keeps ERP SGPA); GRADE_POINTS = CREDIT_POINTS / CREDIT (e.g. 19/3 = 6.33);
+    GRADE = letter for those grade points (O 10, A+ 9, A 8, B+ 7, B 6, C 5, P 4,
+    else F). STATUS gets the joined percentage (e.g. 74, 77.5).
   - Theory-only or practical-only subjects are copied unchanged.
   - Writes the 11 subject column groups DigiLocker expects (SUB1..SUB11).
   - Keeps registration / roll / ABC numbers as text, dates as dd-mm-yyyy,
@@ -49,8 +49,8 @@ SUB_FIELDS = [
 ]
 TEXT_ID_COLS = {"REGN_NO", "RROLL", "ABC_ACCOUNT_ID"}
 DATE_COLS = {"DOB", "DOI"}
-# Grade scale read off the ERP's own T/P grades (min percentage, grade).
-GRADE_SCALE = [(90, "O"), (85, "A+"), (80, "A"), (70, "B+"), (60, "B"), (50, "C"), (40, "P")]
+# ERP 10-point scale: (min grade points, grade).
+GRADE_SCALE = [(10, "O"), (9, "A+"), (8, "A"), (7, "B+"), (6, "B"), (5, "C"), (4, "P")]
 MARK_FIELDS = ["_TH_MAX", "_CE_MAX", "_PR_MAX", "_TH_MRKS", "_CE_MRKS", "_PR_MRKS", "_TOT"]
 
 
@@ -83,8 +83,8 @@ def num(text):
     return float(text) if text not in ("", None) else 0.0
 
 
-def grade_for(pct):
-    return next((g for lo, g in GRADE_SCALE if pct >= lo), "F")
+def grade_for(gp):
+    return next((g for lo, g in GRADE_SCALE if gp >= lo), "F")
 
 
 def num_text(x):
@@ -114,11 +114,15 @@ def join(theory, practical):
     j["_TOT"] = num_text(total)
     max_total = sum(num(j[f]) for f in ("_TH_MAX", "_CE_MAX", "_PR_MAX"))
     if max_total:
-        pct = round(total * 100 / max_total, 2)
-        j["_STATUS"] = num_text(pct)
-        j["_GRADE"] = grade_for(pct)
-    for f in ("_GRADE_POINTS", "_CREDIT", "_CREDIT_POINTS"):
-        j[f] = num_text(num(theory[f]) + num(practical[f]))
+        j["_STATUS"] = num_text(round(total * 100 / max_total, 2))
+    credit = num(theory["_CREDIT"]) + num(practical["_CREDIT"])
+    credit_points = num(theory["_CREDIT_POINTS"]) + num(practical["_CREDIT_POINTS"])
+    j["_CREDIT"] = num_text(credit)
+    j["_CREDIT_POINTS"] = num_text(credit_points)
+    if credit:
+        gp = round(credit_points / credit, 2)
+        j["_GRADE_POINTS"] = num_text(gp)
+        j["_GRADE"] = grade_for(gp)
     return j
 
 

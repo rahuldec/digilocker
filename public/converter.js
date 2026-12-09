@@ -5,8 +5,8 @@
  * Same rules as python/erp_to_digilocker.py:
  *   - Theory (code ending T) + practical (same code ending P) become ONE subject:
  *     code "XXXT/XXXP", theory name, marks combined, STATUS = joined percentage.
- *   - Joined subject: GRADE from the joined percentage (ERP scale, see GRADE_SCALE);
- *     GRADE_POINTS, CREDIT, CREDIT_POINTS = theory + practical added up.
+ *   - Joined subject: CREDIT, CREDIT_POINTS = theory + practical added up;
+ *     GRADE_POINTS = CREDIT_POINTS / CREDIT; GRADE = letter for those grade points.
  *   - Theory-only / practical-only subjects are copied unchanged.
  *   - Output has 11 subject groups (SUB1..SUB11), 219 columns.
  *   - IDs stay text, DOB/DOI as dd-mm-yyyy, PERCENT with 2 decimals.
@@ -36,10 +36,10 @@
   ];
   var DATE_COLS = { DOB: 1, DOI: 1 };
 
-  // Grade scale read off the ERP's own T/P grades (min percentage, grade).
-  var GRADE_SCALE = [[90, "O"], [85, "A+"], [80, "A"], [70, "B+"], [60, "B"], [50, "C"], [40, "P"]];
-  function gradeFor(pct) {
-    for (var i = 0; i < GRADE_SCALE.length; i++) if (pct >= GRADE_SCALE[i][0]) return GRADE_SCALE[i][1];
+  // ERP 10-point scale: [min grade points, grade].
+  var GRADE_SCALE = [[10, "O"], [9, "A+"], [8, "A"], [7, "B+"], [6, "B"], [5, "C"], [4, "P"]];
+  function gradeFor(gp) {
+    for (var i = 0; i < GRADE_SCALE.length; i++) if (gp >= GRADE_SCALE[i][0]) return GRADE_SCALE[i][1];
     return "F";
   }
 
@@ -99,14 +99,16 @@
     var total = num(t._TOT) + num(p._TOT);
     j._TOT = numText(total);
     var maxTotal = num(j._TH_MAX) + num(j._CE_MAX) + num(j._PR_MAX);
-    if (maxTotal) {
-      var pct = Math.round(total * 100 / maxTotal * 100) / 100;
-      j._STATUS = numText(pct);
-      j._GRADE = gradeFor(pct);
+    if (maxTotal) j._STATUS = numText(Math.round(total * 100 / maxTotal * 100) / 100);
+    var credit = num(t._CREDIT) + num(p._CREDIT);
+    var creditPoints = num(t._CREDIT_POINTS) + num(p._CREDIT_POINTS);
+    j._CREDIT = numText(credit);
+    j._CREDIT_POINTS = numText(creditPoints);
+    if (credit) {
+      var gp = Math.round(creditPoints / credit * 100) / 100;
+      j._GRADE_POINTS = numText(gp);
+      j._GRADE = gradeFor(gp);
     }
-    ["_GRADE_POINTS", "_CREDIT", "_CREDIT_POINTS"].forEach(function (f) {
-      j[f] = numText(num(t[f]) + num(p[f]));
-    });
     return j;
   }
 
