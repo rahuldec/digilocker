@@ -5,7 +5,8 @@
  * Same rules as python/erp_to_digilocker.py:
  *   - Theory (code ending T) + practical (same code ending P) become ONE subject:
  *     code "XXXT/XXXP", theory name, marks combined, STATUS = joined percentage.
- *   - For joined subjects GRADE / GRADE_POINTS / CREDIT / CREDIT_POINTS are blank.
+ *   - Joined subject: GRADE from the joined percentage (ERP scale, see GRADE_SCALE);
+ *     GRADE_POINTS, CREDIT, CREDIT_POINTS = theory + practical added up.
  *   - Theory-only / practical-only subjects are copied unchanged.
  *   - Output has 11 subject groups (SUB1..SUB11), 219 columns.
  *   - IDs stay text, DOB/DOI as dd-mm-yyyy, PERCENT with 2 decimals.
@@ -34,6 +35,13 @@
     "_REMARKS", "_CREDIT_ELIGIBILITY"
   ];
   var DATE_COLS = { DOB: 1, DOI: 1 };
+
+  // Grade scale read off the ERP's own T/P grades (min percentage, grade).
+  var GRADE_SCALE = [[90, "O"], [85, "A+"], [80, "A"], [70, "B+"], [60, "B"], [50, "C"], [40, "P"]];
+  function gradeFor(pct) {
+    for (var i = 0; i < GRADE_SCALE.length; i++) if (pct >= GRADE_SCALE[i][0]) return GRADE_SCALE[i][1];
+    return "F";
+  }
 
   function subCol(n, f) { return f === "NM" ? "SUB" + n + "NM" : "SUB" + n + f; }
 
@@ -91,8 +99,14 @@
     var total = num(t._TOT) + num(p._TOT);
     j._TOT = numText(total);
     var maxTotal = num(j._TH_MAX) + num(j._CE_MAX) + num(j._PR_MAX);
-    if (maxTotal) j._STATUS = numText(Math.round(total * 100 / maxTotal * 100) / 100);
-    // GRADE, GRADE_POINTS, CREDIT, CREDIT_POINTS intentionally left blank.
+    if (maxTotal) {
+      var pct = Math.round(total * 100 / maxTotal * 100) / 100;
+      j._STATUS = numText(pct);
+      j._GRADE = gradeFor(pct);
+    }
+    ["_GRADE_POINTS", "_CREDIT", "_CREDIT_POINTS"].forEach(function (f) {
+      j[f] = numText(num(t[f]) + num(p[f]));
+    });
     return j;
   }
 

@@ -23,7 +23,8 @@ Creates `Digi Locker Report_DigiLocker.csv` next to the Excel file. Both version
 - Theory subject (code ending `T`) + its practical (same code ending `P`) → **one subject**:
   code `25BAG201T/25BAG201P`, theory subject's name, theory + CE + practical marks combined.
 - `SUBn_STATUS` of a joined subject = joined percentage (total ÷ max × 100).
-- Joined subjects: `GRADE`, `GRADE_POINTS`, `CREDIT`, `CREDIT_POINTS` are **left blank** (method still to be decided).
+- Joined subjects: `GRADE` from the joined percentage on the ERP scale (O ≥ 90, A+ ≥ 85, A ≥ 80, B+ ≥ 70, B ≥ 60, C ≥ 50, P ≥ 40, else F);
+  `GRADE_POINTS`, `CREDIT`, `CREDIT_POINTS` = theory + practical added up (e.g. 6 + 7 = 13, 2 + 1 = 3, 12 + 7 = 19), so the ERP totals still match.
 - Theory-only / practical-only subjects are copied unchanged.
 - Output has 11 subject groups (`SUB1`–`SUB11`, 219 columns). A warning is shown if a student has more than 11 subjects after joining.
 - `REGN_NO`, `RROLL`, `ABC_ACCOUNT_ID` kept as text; `DOB`, `DOI` as `dd-mm-yyyy`; `PERCENT` with 2 decimals.
