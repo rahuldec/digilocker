@@ -26,7 +26,8 @@ Creates `Digi Locker Report_DigiLocker.csv` next to the Excel file. Both version
 - Joined subjects: `CREDIT` and `CREDIT_POINTS` = theory + practical added up (2 + 1 = 3, 12 + 7 = 19), so SGPA matches the ERP;
   `GRADE_POINTS` = credit points ÷ credits (19 ÷ 3 = 6.33); `GRADE` = letter for those grade points (O 10, A+ 9, A 8, B+ 7, B 6, C 5, P 4, below 4 F).
 - Theory-only / practical-only subjects are copied unchanged.
-- Output has 11 subject groups (`SUB1`–`SUB11`, 219 columns). A warning is shown if a student has more than 11 subjects after joining.
+- Output has 11 subject groups (`SUB1`–`SUB11`, 219 columns). If a student has more than 11 after joining, extra `SUB12`… columns are added with a warning; no subject is dropped.
+- `NA` marks count as 0. If a part's marks are more than its maximum in the ERP (maximum missing), `STATUS` stays blank with a warning.
 - `REGN_NO`, `RROLL`, `ABC_ACCOUNT_ID` kept as text; `DOB`, `DOI` as `dd-mm-yyyy`; `PERCENT` with 2 decimals.
 - `ACADEMIC_COURSE_ID`: if blank in the ERP, filled from `COURSE_NAME` using the Haridwar University list (`COURSE_IDS` in both converters).
   A course not in the list stays blank and a warning is shown. After editing the list, run `node test/course_ids.js`.

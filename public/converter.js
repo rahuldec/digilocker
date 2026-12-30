@@ -9,7 +9,7 @@
  *     GRADE_POINTS = CREDIT_POINTS / CREDIT; GRADE = letter for those grade points.
  *   - A blank ACADEMIC_COURSE_ID is filled from COURSE_NAME (see COURSE_IDS); unknown course = blank + warning.
  *   - Theory-only / practical-only subjects are copied unchanged.
- *   - Output has 11 subject groups (SUB1..SUB11), 219 columns.
+ *   - Output has 11 subject groups (SUB1..SUB11, 219 columns), more only if a student needs them.
  *   - IDs stay text, DOB/DOI as dd-mm-yyyy, PERCENT with 2 decimals.
  */
 (function (root, factory) {
@@ -18,7 +18,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var OUT_SUBJECTS = 11;
+  var OUT_SUBJECTS = 11; // at least; more columns only when a student needs them
 
   var STUDENT_COLS = [
     "ORG_NAME", "ORG_NAME_L", "ACADEMIC_COURSE_ID", "COURSE_NAME", "COURSE_NAME_L",
@@ -100,7 +100,22 @@
     return String(value).trim();
   }
 
-  function num(t) { return t === "" ? 0 : parseFloat(t); }
+  // Blank or text such as NA counts as 0.
+  function num(t) { return Number(t) || 0; }
+
+  // ERP data problems that would make the joined subject wrong.
+  function partIssues(s) {
+    var issues = [];
+    if (num(s._TOT) > num(s._TH_MAX) + num(s._CE_MAX) + num(s._PR_MAX)) {
+      issues.push(s[""] + ": marks are more than the maximum marks in the ERP, so STATUS is left blank");
+    }
+    ["_CE_MRKS", "_TOT", "_CREDIT", "_CREDIT_POINTS"].forEach(function (f) {
+      if (s[f] !== "" && s[f] !== "NA" && !/^[\d.]+$/.test(s[f])) {
+        issues.push(s[""] + ': "' + s[f] + '" in ' + f.slice(1) + " counted as 0");
+      }
+    });
+    return issues;
+  }
 
   function readSubjects(row, nIn) {
     var out = [];
@@ -123,10 +138,12 @@
     j._PR_MRKS = p._PR_MRKS;
     j._CE_MAX = numText(num(t._CE_MAX) + num(p._CE_MAX));
     j._CE_MRKS = numText(num(t._CE_MRKS) + num(p._CE_MRKS));
+    j.issues = partIssues(t).concat(partIssues(p));
     var total = num(t._TOT) + num(p._TOT);
     j._TOT = numText(total);
     var maxTotal = num(j._TH_MAX) + num(j._CE_MAX) + num(j._PR_MAX);
-    if (maxTotal) j._STATUS = numText(Math.round(total * 100 / maxTotal * 100) / 100);
+    var badMax = j.issues.some(function (i) { return i.indexOf("maximum") !== -1; });
+    if (maxTotal && !badMax) j._STATUS = numText(Math.round(total * 100 / maxTotal * 100) / 100);
     var credit = num(t._CREDIT) + num(p._CREDIT);
     var creditPoints = num(t._CREDIT_POINTS) + num(p._CREDIT_POINTS);
     j._CREDIT = numText(credit);
@@ -162,9 +179,9 @@
     return out;
   }
 
-  function outputHeader() {
+  function outputHeader(width) {
     var h = STUDENT_COLS.slice();
-    for (var n = 1; n <= OUT_SUBJECTS; n++) {
+    for (var n = 1; n <= width; n++) {
       SUB_FIELDS.forEach(function (f) { h.push(subCol(n, f)); });
     }
     return h.concat(TAIL_COLS);
@@ -181,9 +198,7 @@
   function convert(rows, dateFromSerial) {
     var header = rows[0].map(function (h) { return h == null ? "" : String(h).trim(); });
     var nIn = header.filter(function (h) { return /^SUB\d+NM$/.test(h); }).length;
-    var outHeader = outputHeader();
-    var lines = [outHeader.join(",")];
-    var warnings = [], students = 0, unknown = {};
+    var warnings = [], students = [], width = OUT_SUBJECTS, unknown = {}, issues = {};
 
     var missing = ["REGN_NO", "CNAME", "SUB1", "SUB1NM"].filter(function (c) {
       return header.indexOf(c) === -1;
@@ -207,22 +222,29 @@
       }
 
       var merged = mergeSubjects(readSubjects(row, nIn));
-      if (merged.length > OUT_SUBJECTS) {
-        warnings.push((out.REGN_NO || "Row " + (r + 1)) + ": " + merged.length +
-          " subjects after joining, only " + OUT_SUBJECTS + " fit. Extra subjects were dropped.");
-      }
-      merged.slice(0, OUT_SUBJECTS).forEach(function (s, i) {
+      width = Math.max(width, merged.length);
+      merged.forEach(function (s, i) {
+        (s.issues || []).forEach(function (t) { issues[t] = (issues[t] || 0) + 1; });
         SUB_FIELDS.forEach(function (f) { out[subCol(i + 1, f)] = s[f]; });
       });
 
-      lines.push(outHeader.map(function (c) { return csvCell(out[c] || ""); }).join(","));
-      students++;
+      students.push(out);
     }
+
+    var outHeader = outputHeader(width);
+    var lines = [outHeader.join(",")].concat(students.map(function (out) {
+      return outHeader.map(function (c) { return csvCell(out[c] || ""); }).join(",");
+    }));
+    if (width > OUT_SUBJECTS) {
+      warnings.push("Some students have " + width + " subjects after joining, so columns up to SUB" + width +
+        " were added (usual is SUB" + OUT_SUBJECTS + "). Check the DigiLocker portal accepts them.");
+    }
+    Object.keys(issues).forEach(function (t) { warnings.push(t + " (" + issues[t] + " students)."); });
     Object.keys(unknown).sort().forEach(function (name) {
       warnings.push('No course ID known for "' + name + '". ACADEMIC_COURSE_ID left blank.');
     });
-    return { csv: lines.join("\r\n") + "\r\n", students: students, warnings: warnings };
+    return { csv: lines.join("\r\n") + "\r\n", students: students.length, warnings: warnings };
   }
 
-  return { convert: convert, courseId: courseId, outputHeader: outputHeader };
+  return { convert: convert, courseId: courseId };
 });
