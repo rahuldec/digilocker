@@ -7,6 +7,7 @@
  *     code "XXXT/XXXP", theory name, marks combined, STATUS = joined percentage.
  *   - Joined subject: CREDIT, CREDIT_POINTS = theory + practical added up;
  *     GRADE_POINTS = CREDIT_POINTS / CREDIT; GRADE = letter for those grade points.
+ *   - A blank ACADEMIC_COURSE_ID is filled from COURSE_NAME (see COURSE_IDS); unknown course = blank + warning.
  *   - Theory-only / practical-only subjects are copied unchanged.
  *   - Output has 11 subject groups (SUB1..SUB11), 219 columns.
  *   - IDs stay text, DOB/DOI as dd-mm-yyyy, PERCENT with 2 decimals.
@@ -38,6 +39,32 @@
 
   // ERP 10-point scale: [min grade points, grade].
   var GRADE_SCALE = [[10, "O"], [9, "A+"], [8, "A"], [7, "B+"], [6, "B"], [5, "C"], [4, "P"]];
+  // Haridwar University course IDs: pattern on the course name (capitals, letters/digits only) and its ID.
+  var COURSE_IDS = [
+    ["^(BTECH|BACHELORS?OFTECHNOLOGY)", "B.TECH"],
+    ["^(BCA|BACHELORS?OFCOMPUTERAPPLICATION)", "BCA"],
+    ["^(MCA|MASTERS?OFCOMPUTERAPPLICATION)", "MCA"],
+    ["^(MTECH|MASTERS?OFTECHNOLOGY)", "M.TECH"],
+    ["^(BCOM|BACHELORS?OFCOMMERCE)", "B.COM"],
+    ["^(BBA|BACHELORS?OFBUSINESSADMINISTRATION)", "BBA"],
+    ["^(MBA|MASTERS?OFBUSINESSADMINISTRATION)", "MBA"],
+    ["^(BSC|BACHELORS?OFSCIENCE).*DATASCIENCE", "BSC."],
+    ["^(BSC|BACHELORS?OFSCIENCE).*NURSING", "B.SC."],
+    ["^(BPHARM|BACHELORS?OFPHARMACY)", "B.PHARM"],
+    ["^(MPHARM|MASTERS?OFPHARMACY)", "M.Pharma"],
+    ["^(DPHARM|DIPLOMAINPHARMACY)", "D.PHARM"],
+    ["^(BSC|BACHELORS?OFSCIENCE).*(AGRICULTURE|AG$)", "B.SC AG"],
+    ["^(MSC|MASTERS?OFSCIENCE).*MICROBIOLOGY", "MSC MCB"],
+    ["^(MSC|MASTERS?OFSCIENCE).*AGRONOMY", "MSC AG"],
+    ["^(MSC|MASTERS?OFSCIENCE).*PLANTPATHOLOGY", "MSC PP"],
+    ["^(PHD|DOCTOROFPHILOSOPHY)", "PH.D"]
+  ];
+  function courseId(name) {
+    var key = name.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    for (var i = 0; i < COURSE_IDS.length; i++) if (new RegExp(COURSE_IDS[i][0]).test(key)) return COURSE_IDS[i][1];
+    return "";
+  }
+
   function gradeFor(gp) {
     for (var i = 0; i < GRADE_SCALE.length; i++) if (gp >= GRADE_SCALE[i][0]) return GRADE_SCALE[i][1];
     return "F";
@@ -156,7 +183,7 @@
     var nIn = header.filter(function (h) { return /^SUB\d+NM$/.test(h); }).length;
     var outHeader = outputHeader();
     var lines = [outHeader.join(",")];
-    var warnings = [], students = 0;
+    var warnings = [], students = 0, unknown = {};
 
     var missing = ["REGN_NO", "CNAME", "SUB1", "SUB1NM"].filter(function (c) {
       return header.indexOf(c) === -1;
@@ -174,6 +201,11 @@
       var out = {};
       STUDENT_COLS.concat(TAIL_COLS).forEach(function (c) { out[c] = fmt(row[c], c, dateFromSerial); });
 
+      if (!out.ACADEMIC_COURSE_ID) {
+        out.ACADEMIC_COURSE_ID = courseId(out.COURSE_NAME);
+        if (!out.ACADEMIC_COURSE_ID) unknown[out.COURSE_NAME] = 1;
+      }
+
       var merged = mergeSubjects(readSubjects(row, nIn));
       if (merged.length > OUT_SUBJECTS) {
         warnings.push((out.REGN_NO || "Row " + (r + 1)) + ": " + merged.length +
@@ -186,8 +218,11 @@
       lines.push(outHeader.map(function (c) { return csvCell(out[c] || ""); }).join(","));
       students++;
     }
+    Object.keys(unknown).sort().forEach(function (name) {
+      warnings.push('No course ID known for "' + name + '". ACADEMIC_COURSE_ID left blank.');
+    });
     return { csv: lines.join("\r\n") + "\r\n", students: students, warnings: warnings };
   }
 
-  return { convert: convert, outputHeader: outputHeader };
+  return { convert: convert, courseId: courseId, outputHeader: outputHeader };
 });

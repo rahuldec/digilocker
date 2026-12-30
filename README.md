@@ -28,6 +28,8 @@ Creates `Digi Locker Report_DigiLocker.csv` next to the Excel file. Both version
 - Theory-only / practical-only subjects are copied unchanged.
 - Output has 11 subject groups (`SUB1`–`SUB11`, 219 columns). A warning is shown if a student has more than 11 subjects after joining.
 - `REGN_NO`, `RROLL`, `ABC_ACCOUNT_ID` kept as text; `DOB`, `DOI` as `dd-mm-yyyy`; `PERCENT` with 2 decimals.
+- `ACADEMIC_COURSE_ID`: if blank in the ERP, filled from `COURSE_NAME` using the Haridwar University list (`COURSE_IDS` in both converters).
+  A course not in the list stays blank and a warning is shown. After editing the list, run `node test/course_ids.js`.
 - Student totals (`TOT`, `TOT_MRKS`, `SGPA`, …) are copied from the ERP unchanged.
 
 Student Excel/CSV files are git-ignored. Don't commit them.
