@@ -88,7 +88,13 @@
           html += "<ul>" + out.warnings.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>";
         }
         html += '<a href="' + url + '" download="' + esc(name) + '"><button type="button">Download ' + esc(name) + "</button></a>";
+        html += '<div style="margin-top:14px">Upload the CSV to DigiLocker. To look at the data, use the Excel copy: Excel shortens long ABC IDs when it opens a CSV, and saving it there would damage them.</div>' +
+          '<button type="button" id="xlsx">Download Excel copy</button>';
         show("ok", html);
+        document.getElementById("xlsx").onclick = function () {
+          // raw: true keeps every cell as text, so Excel shows IDs and dates exactly as in the CSV
+          XLSX.writeFile(XLSX.read(out.csv, { type: "string", raw: true }), name.replace(/\.csv$/, ".xlsx"));
+        };
       } catch (err) {
         show("err", "<b>Couldn't convert this file.</b><div>" + esc(err.message || err) + "</div>");
       }

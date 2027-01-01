@@ -5,6 +5,7 @@ Converts the ERP's **Digi Locker Report** Excel export into the CSV format the D
 ## Web version (Vercel)
 
 `public/index.html` + `public/converter.js` form a static site. Pick the Excel file, download the CSV.
+Upload the CSV as downloaded. Don't open and save it in Excel: that turns 12-digit ABC IDs into `9.62388E+11`. To view the data, use **Download Excel copy**.
 The conversion runs entirely in the browser, so **no student data is uploaded anywhere**.
 
 Deploy: import this repo in Vercel. `vercel.json` sets everything (no framework, serves `public/`).
