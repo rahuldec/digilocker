@@ -5,8 +5,8 @@
  * Same rules as python/erp_to_digilocker.py:
  *   - Theory (code ending T) + practical (same code ending P) become ONE subject:
  *     code "XXXT/XXXP", theory name, marks combined, STATUS = joined percentage.
- *   - Joined subject: CREDIT, CREDIT_POINTS = theory + practical added up;
- *     GRADE_POINTS = CREDIT_POINTS / CREDIT; GRADE = letter for those grade points.
+ *   - Joined subject: CREDIT, CREDIT_POINTS = theory + practical added up (keeps ERP SGPA);
+ *     GRADE and GRADE_POINTS = university scale on the joined percentage (see GRADE_SCALE).
  *   - A blank ACADEMIC_COURSE_ID is filled from COURSE_NAME (see COURSE_IDS); unknown course = blank + warning.
  *   - Theory-only / practical-only subjects are copied unchanged.
  *   - Output has 11 subject groups (SUB1..SUB11, 219 columns), more only if a student needs them.
@@ -37,8 +37,8 @@
   ];
   var DATE_COLS = { DOB: 1, DOI: 1 };
 
-  // ERP 10-point scale: [min grade points, grade].
-  var GRADE_SCALE = [[10, "O"], [9, "A+"], [8, "A"], [7, "B+"], [6, "B"], [5, "C"], [4, "P"]];
+  // Haridwar University UG/PG scale: [min % of total marks, grade, grade points].
+  var GRADE_SCALE = [[90, "O", 10], [85, "A+", 9], [80, "A", 8], [70, "B+", 7], [60, "B", 6], [50, "C", 5], [40, "P", 4], [0, "F", 0]];
   // Haridwar University course IDs: pattern on the course name (capitals, letters/digits only) and its ID.
   var COURSE_IDS = [
     ["^(BTECH|BACHELORS?OFTECHNOLOGY)", "B.TECH"],
@@ -65,9 +65,8 @@
     return "";
   }
 
-  function gradeFor(gp) {
-    for (var i = 0; i < GRADE_SCALE.length; i++) if (gp >= GRADE_SCALE[i][0]) return GRADE_SCALE[i][1];
-    return "F";
+  function gradeFor(percent) {
+    return GRADE_SCALE.find(function (g) { return percent >= g[0]; });
   }
 
   function subCol(n, f) { return f === "NM" ? "SUB" + n + "NM" : "SUB" + n + f; }
@@ -107,7 +106,7 @@
   function partIssues(s) {
     var issues = [];
     if (num(s._TOT) > num(s._TH_MAX) + num(s._CE_MAX) + num(s._PR_MAX)) {
-      issues.push(s[""] + ": marks are more than the maximum marks in the ERP, so STATUS is left blank");
+      issues.push(s[""] + ": marks are more than the maximum marks in the ERP, so STATUS, GRADE and GRADE_POINTS are left blank");
     }
     ["_CE_MRKS", "_TOT", "_CREDIT", "_CREDIT_POINTS"].forEach(function (f) {
       if (s[f] !== "" && s[f] !== "NA" && !/^[\d.]+$/.test(s[f])) {
@@ -143,16 +142,14 @@
     j._TOT = numText(total);
     var maxTotal = num(j._TH_MAX) + num(j._CE_MAX) + num(j._PR_MAX);
     var badMax = j.issues.some(function (i) { return i.indexOf("maximum") !== -1; });
-    if (maxTotal && !badMax) j._STATUS = numText(Math.round(total * 100 / maxTotal * 100) / 100);
-    var credit = num(t._CREDIT) + num(p._CREDIT);
-    var creditPoints = num(t._CREDIT_POINTS) + num(p._CREDIT_POINTS);
-    j._CREDIT = numText(credit);
-    j._CREDIT_POINTS = numText(creditPoints);
-    if (credit) {
-      var gp = Math.round(creditPoints / credit * 100) / 100;
-      j._GRADE_POINTS = numText(gp);
-      j._GRADE = gradeFor(gp);
+    if (maxTotal && !badMax) {
+      var percent = total * 100 / maxTotal, g = gradeFor(percent);
+      j._STATUS = numText(Math.round(percent * 100) / 100);
+      j._GRADE = g[1];
+      j._GRADE_POINTS = numText(g[2]);
     }
+    j._CREDIT = numText(num(t._CREDIT) + num(p._CREDIT));
+    j._CREDIT_POINTS = numText(num(t._CREDIT_POINTS) + num(p._CREDIT_POINTS));
     return j;
   }
 

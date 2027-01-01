@@ -5,9 +5,8 @@ What it does
   - Joins each theory subject (code ending in T) with its practical (same code
     ending in P) into ONE subject: code "XXXT/XXXP", theory name, marks combined.
   - Joined subject: CREDIT and CREDIT_POINTS are theory + practical added up
-    (keeps ERP SGPA); GRADE_POINTS = CREDIT_POINTS / CREDIT (e.g. 19/3 = 6.33);
-    GRADE = letter for those grade points (O 10, A+ 9, A 8, B+ 7, B 6, C 5, P 4,
-    else F). STATUS gets the joined percentage (e.g. 74, 77.5).
+    (keeps ERP SGPA). STATUS gets the joined percentage (e.g. 74, 77.5); GRADE and
+    GRADE_POINTS are the university scale on that percentage (see GRADE_SCALE).
   - Theory-only or practical-only subjects are copied unchanged.
   - Writes 11 subject column groups (SUB1..SUB11), more only if a student needs them.
   - Keeps registration / roll / ABC numbers as text, dates as dd-mm-yyyy,
@@ -52,8 +51,8 @@ SUB_FIELDS = [
 ]
 TEXT_ID_COLS = {"REGN_NO", "RROLL", "ABC_ACCOUNT_ID"}
 DATE_COLS = {"DOB", "DOI"}
-# ERP 10-point scale: (min grade points, grade).
-GRADE_SCALE = [(10, "O"), (9, "A+"), (8, "A"), (7, "B+"), (6, "B"), (5, "C"), (4, "P")]
+# Haridwar University UG/PG scale: (min % of total marks, grade, grade points).
+GRADE_SCALE = [(90, "O", 10), (85, "A+", 9), (80, "A", 8), (70, "B+", 7), (60, "B", 6), (50, "C", 5), (40, "P", 4), (0, "F", 0)]
 # Haridwar University course IDs: pattern on the course name (capitals, letters/digits only) and its ID.
 COURSE_IDS = [
     ("^(BTECH|BACHELORS?OFTECHNOLOGY)", "B.TECH"),
@@ -114,8 +113,8 @@ def course_id(name):
     return next((cid for pattern, cid in COURSE_IDS if re.search(pattern, key)), "")
 
 
-def grade_for(gp):
-    return next((g for lo, g in GRADE_SCALE if gp >= lo), "F")
+def grade_for(percent):
+    return next((g, gp) for lo, g, gp in GRADE_SCALE if percent >= lo)
 
 
 def num_text(x):
@@ -135,7 +134,7 @@ def part_issues(s):
     """ERP data problems that would make the joined subject wrong."""
     issues = []
     if num(s["_TOT"]) > sum(num(s[f]) for f in ("_TH_MAX", "_CE_MAX", "_PR_MAX")):
-        issues.append(f'{s[""]}: marks are more than the maximum marks in the ERP, so STATUS is left blank')
+        issues.append(f'{s[""]}: marks are more than the maximum marks in the ERP, so STATUS, GRADE and GRADE_POINTS are left blank')
     for f in ("_CE_MRKS", "_TOT", "_CREDIT", "_CREDIT_POINTS"):
         if s[f] not in ("", "NA") and not re.fullmatch(r"[\d.]+", s[f]):
             issues.append(f'{s[""]}: "{s[f]}" in {f[1:]} counted as 0')
@@ -157,15 +156,12 @@ def join(theory, practical):
     j["_TOT"] = num_text(total)
     max_total = sum(num(j[f]) for f in ("_TH_MAX", "_CE_MAX", "_PR_MAX"))
     if max_total and not any("maximum" in i for i in j["issues"]):
-        j["_STATUS"] = num_text(round(total * 100 / max_total, 2))
-    credit = num(theory["_CREDIT"]) + num(practical["_CREDIT"])
-    credit_points = num(theory["_CREDIT_POINTS"]) + num(practical["_CREDIT_POINTS"])
-    j["_CREDIT"] = num_text(credit)
-    j["_CREDIT_POINTS"] = num_text(credit_points)
-    if credit:
-        gp = round(credit_points / credit, 2)
+        percent = total * 100 / max_total
+        j["_STATUS"] = num_text(round(percent, 2))
+        j["_GRADE"], gp = grade_for(percent)
         j["_GRADE_POINTS"] = num_text(gp)
-        j["_GRADE"] = grade_for(gp)
+    j["_CREDIT"] = num_text(num(theory["_CREDIT"]) + num(practical["_CREDIT"]))
+    j["_CREDIT_POINTS"] = num_text(num(theory["_CREDIT_POINTS"]) + num(practical["_CREDIT_POINTS"]))
     return j
 
 

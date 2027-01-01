@@ -24,11 +24,12 @@ Creates `Digi Locker Report_DigiLocker.csv` next to the Excel file. Both version
 - Theory subject (code ending `T`) + its practical (same code ending `P`) → **one subject**:
   code `25BAG201T/25BAG201P`, theory subject's name, theory + CE + practical marks combined.
 - `SUBn_STATUS` of a joined subject = joined percentage (total ÷ max × 100).
-- Joined subjects: `CREDIT` and `CREDIT_POINTS` = theory + practical added up (2 + 1 = 3, 12 + 7 = 19), so SGPA matches the ERP;
-  `GRADE_POINTS` = credit points ÷ credits (19 ÷ 3 = 6.33); `GRADE` = letter for those grade points (O 10, A+ 9, A 8, B+ 7, B 6, C 5, P 4, below 4 F).
+- Joined subjects: `CREDIT` and `CREDIT_POINTS` = theory + practical added up (2 + 1 = 3, 12 + 7 = 19), so SGPA matches the ERP.
+  `GRADE` and `GRADE_POINTS` come from the joined percentage on the Haridwar University UG/PG scale:
+  90+ O 10, 85+ A+ 9, 80+ A 8, 70+ B+ 7, 60+ B 6, 50+ C 5, 40+ P 4, below 40 F 0 (not rounded up: 84.9 is A).
 - Theory-only / practical-only subjects are copied unchanged.
 - Output has 11 subject groups (`SUB1`–`SUB11`, 219 columns). If a student has more than 11 after joining, extra `SUB12`… columns are added with a warning; no subject is dropped.
-- `NA` marks count as 0. If a part's marks are more than its maximum in the ERP (maximum missing), `STATUS` stays blank with a warning.
+- `NA` marks count as 0. If a part's marks are more than its maximum in the ERP (maximum missing), `STATUS`, `GRADE` and `GRADE_POINTS` stay blank with a warning.
 - `REGN_NO`, `RROLL`, `ABC_ACCOUNT_ID` kept as text; `DOB`, `DOI` as `dd-mm-yyyy`; `PERCENT` with 2 decimals.
 - `ACADEMIC_COURSE_ID`: if blank in the ERP, filled from `COURSE_NAME` using the Haridwar University list (`COURSE_IDS` in both converters).
   A course not in the list stays blank and a warning is shown. After editing the list, run `node test/course_ids.js`.
